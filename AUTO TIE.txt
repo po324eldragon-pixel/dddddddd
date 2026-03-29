@@ -1,0 +1,108 @@
+local Players = game:GetService("Players")
+local lp = Players.LocalPlayer
+
+local tying = false
+local currentTarget = nil  -- Variable para rastrear el objetivo actual
+
+local function isBeast()
+    local stats = lp:FindFirstChild("TempPlayerStatsModule")
+    return stats and stats:FindFirstChild("IsBeast") and stats.IsBeast.Value
+end
+
+local function tiePlayer(targetChar)
+
+    if tying then return end
+    tying = true
+
+    local torso = targetChar:FindFirstChild("Torso") or targetChar:FindFirstChild("UpperTorso")
+    local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+
+    if torso and hrp then
+        pcall(function()
+            lp.Character.Hammer.HammerEvent:FireServer(
+                "HammerTieUp",
+                torso,
+                hrp.Position
+            )
+        end)
+    end
+
+    task.wait(0.15)
+    tying = false
+
+end
+
+local function untiePlayer(targetChar)
+
+    if tying then return end
+    tying = true
+
+    local torso = targetChar:FindFirstChild("Torso") or targetChar:FindFirstChild("UpperTorso")
+    local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+
+    if torso and hrp then
+        pcall(function()
+            lp.Character.Hammer.HammerEvent:FireServer(
+                "HammerUntie",  -- Asumimos que existe una acción para desatar a alguien
+                torso,
+                hrp.Position
+            )
+        end)
+    end
+
+    task.wait(0.15)
+    tying = false
+
+end
+
+local function setupHammer()
+
+    local char = lp.Character
+    if not char then return end
+
+    local hammer = char:FindFirstChild("Hammer")
+    if not hammer then return end
+
+    local handle = hammer:FindFirstChild("Handle")
+    if not handle then return end
+
+    handle.Touched:Connect(function(hit)
+
+        if not isBeast() then return end
+
+        local targetChar = hit.Parent
+        local player = Players:GetPlayerFromCharacter(targetChar)
+
+        if not player or player == lp then return end
+
+        local stats = player:FindFirstChild("TempPlayerStatsModule")
+        if not stats then return end
+
+        local rag = stats:FindFirstChild("Ragdoll")
+        if not rag then return end
+
+        if rag.Value then
+            if currentTarget == targetChar then
+                -- Si ya está atado, lo desatamos
+                untiePlayer(targetChar)
+                currentTarget = nil  -- Limpiar el objetivo
+            else
+                -- Si no está atado, lo atamos
+                tiePlayer(targetChar)
+                currentTarget = targetChar  -- Guardamos el objetivo
+            end
+        end
+
+    end)
+
+end
+
+if lp.Character then
+    setupHammer()
+end
+
+lp.CharacterAdded:Connect(function()
+    task.wait(1)
+    currentTarget = nil
+    setupHammer()
+end)
